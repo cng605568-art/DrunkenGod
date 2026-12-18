@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DGR Mobile Loader</string>
+    <string name="disclaimer_title">Unofficial fan-made launcher</string>
+    <string name="disclaimer_text">Unofficial fan-made compatibility launcher. Not affiliated with WHO YOU, Fuyuki Hayashi, or Alliance Arts. No game files are included. You must supply your own legally purchased Steam installation folder.</string>
+    <string name="disclaimer_accept">I understand</string>
+</resources>

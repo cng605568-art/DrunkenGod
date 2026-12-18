@@ -1,0 +1,16 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+/dist/
+*.apk
+*.aab
+# Release keystores must never be committed (the debug keystore in app/ is intentionally public).
+*.jks
+release*.keystore

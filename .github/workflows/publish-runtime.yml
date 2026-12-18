@@ -1,0 +1,68 @@
+# Manually mirrors an open-source ARM64 translation runtime package (Box64 + Wine + Vulkan
+# translation layers) into this repository's Releases, so the app's default runtime URL
+# (releases/latest/download/dgr-runtime-arm64.tar.xz) works without committing large files to Git.
+#
+# The package must follow docs/RUNTIME_PACKAGE.md. You are responsible for the licences of the
+# components you redistribute (Box64: MIT, Wine: LGPL-2.1+, DXVK/VKD3D-Proton: zlib/LGPL, Mesa: MIT).
+name: Publish runtime package
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_url:
+        description: 'HTTPS URL of a .tar.xz / .tar.gz runtime package that contains manifest.json'
+        required: true
+      version:
+        description: 'Release tag to create, e.g. runtime-2026.12.1'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download package
+        env:
+          SOURCE_URL: ${{ inputs.source_url }}
+        run: |
+          case "$SOURCE_URL" in https://*) ;; *) echo "::error::source_url must be https"; exit 1 ;; esac
+          curl -fL --retry 3 -o package.bin "$SOURCE_URL"
+          ls -la package.bin
+
+      - name: Validate package layout
+        run: |
+          magic=$(head -c 6 package.bin | od -An -tx1 | tr -d ' \n')
+          case "$magic" in
+            fd377a585a00*) listing=$(tar -tJf package.bin) ;;
+            1f8b*) listing=$(tar -tzf package.bin) ;;
+            *) echo "::error::Package must be .tar.xz or .tar.gz"; exit 1 ;;
+          esac
+          echo "$listing" | grep -Eq '^(\./)?([^/]+/)?manifest\.json$' || { echo "::error::manifest.json not found at the package root"; exit 1; }
+          echo "Package looks valid ($(echo "$listing" | wc -l) entries)."
+
+      - name: Normalise to .tar.xz and checksum
+        run: |
+          magic=$(head -c 6 package.bin | od -An -tx1 | tr -d ' \n')
+          if [ "${magic#fd377a585a00}" != "$magic" ]; then
+            mv package.bin dgr-runtime-arm64.tar.xz
+          else
+            gzip -dc package.bin | xz -T0 -6 > dgr-runtime-arm64.tar.xz
+          fi
+          sha256sum dgr-runtime-arm64.tar.xz | cut -d' ' -f1 > dgr-runtime-arm64.tar.xz.sha256
+          cat dgr-runtime-arm64.tar.xz.sha256
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          SOURCE_URL: ${{ inputs.source_url }}
+        run: |
+          gh release create "$VERSION" dgr-runtime-arm64.tar.xz dgr-runtime-arm64.tar.xz.sha256 \
+            --title "Runtime package $VERSION" \
+            --notes "Mirrored from $SOURCE_URL. SHA-256: $(cat dgr-runtime-arm64.tar.xz.sha256)"

@@ -32,7 +32,7 @@ jobs:
           cache: gradle
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Make gradlew executable
         run: chmod +x gradlew
@@ -116,7 +116,7 @@ jobs:
 
       - name: Set up Android SDK
         if: steps.signing.outputs.configured == 'true'
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
       - name: Decode keystore
         if: steps.signing.outputs.configured == 'true'

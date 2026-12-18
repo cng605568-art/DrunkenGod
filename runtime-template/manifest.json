@@ -1,0 +1,14 @@
+{
+  "name": "DGR reference runtime (Box64 + Wine)",
+  "version": "0.0.0-template",
+  "arch": "arm64-v8a",
+  "entrypoint": "bin/dgr-entry.sh",
+  "display": "termux-x11",
+  "requiresAdreno": false,
+  "env": {
+    "BOX64_PATH": "${DGR_RUNTIME_DIR}/wine/bin",
+    "BOX64_LD_LIBRARY_PATH": "${DGR_RUNTIME_DIR}/wine/lib/wine/x86_64-unix:${DGR_RUNTIME_DIR}/x86_64-lib",
+    "WINEDLLOVERRIDES": "d3d11,d3d10core,dxgi,d3d12,d3d12core=n,b"
+  },
+  "description": "Reference layout. Put an Android/bionic Box64 build in bin/, an x86_64 Wine build in wine/, DXVK + VKD3D-Proton DLLs in dlls/ and any x86_64 libraries Wine needs in x86_64-lib/."
+}

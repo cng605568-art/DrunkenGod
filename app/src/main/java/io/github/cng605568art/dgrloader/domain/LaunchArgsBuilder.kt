@@ -1,14 +1,16 @@
 package io.github.cng605568art.dgrloader.domain
 
 import io.github.cng605568art.dgrloader.data.AppSettings
+import io.github.cng605568art.dgrloader.domain.model.GraphicsApi
 
 /** Builds the Unreal Engine command line and parses user-supplied argument/env text. */
 object LaunchArgsBuilder {
 
-    fun build(settings: AppSettings, ini: IniOptimizer): List<String> {
+    /** [api] is the rendering API actually used (non-Adreno GPUs are forced to DirectX 11). */
+    fun build(settings: AppSettings, ini: IniOptimizer, api: GraphicsApi = settings.graphicsApi): List<String> {
         val preset = settings.preset
         val args = mutableListOf(
-            settings.graphicsApi.cliFlag,
+            api.cliFlag,
             "-ResX=${preset.resX}",
             "-ResY=${preset.resY}",
             if (settings.fullscreen) "-fullscreen" else "-windowed",

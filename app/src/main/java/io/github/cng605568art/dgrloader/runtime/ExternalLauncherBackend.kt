@@ -66,7 +66,8 @@ class ExternalLauncherBackend(
             writeDocument(configDir, IniOptimizer.ENGINE, bundle.engine)
             writeDocument(configDir, IniOptimizer.SCALABILITY, bundle.scalability)
             writeDocument(configDir, IniOptimizer.GAME_USER_SETTINGS, bundle.gameUserSettings)
-            val args = LaunchArgsBuilder.build(request.settings, ini)
+            val plan = GraphicsSelector.plan(request.settings, request.gpu)
+            val args = LaunchArgsBuilder.build(request.settings, ini, plan.api)
             writeDocument(root, BAT_NAME, buildBatch(game, args, request.settings.preset.title))
             ExportResult(true, "Wrote $CONFIG_DIR\\*.ini and $BAT_NAME to the game folder.", "D:\\$BAT_NAME")
         } catch (e: Exception) {
@@ -77,7 +78,8 @@ class ExternalLauncherBackend(
     suspend fun handOff(request: LaunchRequest): HandOffResult {
         val game = request.game
         val export = exportConfig(request)
-        val args = LaunchArgsBuilder.render(LaunchArgsBuilder.build(request.settings, ini))
+        val plan = GraphicsSelector.plan(request.settings, request.gpu)
+        val args = LaunchArgsBuilder.render(LaunchArgsBuilder.build(request.settings, ini, plan.api))
         val env = RuntimeEnvironment.PERFORMANCE_DEFAULTS.entries.joinToString(" ") { "${it.key}=${it.value}" }
         val pkg = request.settings.externalPackage
         val label = appLabel(pkg)
@@ -86,6 +88,7 @@ class ExternalLauncherBackend(
         val clipboardText = buildString {
             appendLine("DGR Mobile Loader setup for $label")
             appendLine("Drive D: → ${game?.posixRoot ?: "(game folder)"}")
+            appendLine("Graphics driver: ${plan.driver.label} · DX wrapper: DXVK")
             if (export.batWindowsPath != null) appendLine("One-tap launcher: ${export.batWindowsPath}")
             appendLine("Executable: $exe")
             appendLine("Exec arguments: $args")
@@ -101,6 +104,8 @@ class ExternalLauncherBackend(
 
         return HandOffResult(
             appLabel = label,
+            graphicsDriver = plan.driver.label,
+            graphicsReason = plan.reason,
             launched = launched,
             gameFolderPath = game?.posixRoot,
             exeWindowsPath = exe,

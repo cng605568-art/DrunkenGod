@@ -36,9 +36,11 @@ All icons are original vector drawings.
 * ⚠️ The built-in mode shows the game through the free [Termux:X11](https://github.com/termux/termux-x11)
   app, started by the loader. That integration relies on Termux:X11 internals that can change.
 * ⚠️ **Hardware reality:** UE5 under x86 emulation and DirectX → Vulkan translation is very heavy.
-  Mesa Turnip only supports **Qualcomm Adreno** GPUs. On MediaTek/Exynos phones (Mali, Xclipse)
-  the runtime needs another Vulkan path (for example Winlator's Vortek driver), and playable frame
-  rates are unlikely. The app detects your GPU and RAM and tells you up front.
+  The app detects the GPU and picks the graphics path automatically:
+  **Adreno → Mesa Turnip**; **Mali / Xclipse / others → Vortek with `-dx11` forced**. Vortek's
+  renderer only runs inside the Winlator app, so on those phones the game is started through
+  **External app (Winlator)** mode with the driver settings filled in. Playable frame rates are
+  still unlikely on mid-range phones. See [why Winlator's files can't be repackaged](docs/RUNTIME_PACKAGE.md#why-winlators-own-files-cannot-be-repackaged-here).
 
 ## 1. Get the APK (no PC tools needed)
 
@@ -101,8 +103,10 @@ You can also edit files directly on github.com — every commit to `main` trigge
 1. Select *External app (Winlator)* in the Runtime card and pick your app.
 2. Tap **Open in external app**. The loader writes `DGR-Mobile-Config\*.ini` and `DGR-Launch.bat`
    into your game folder and copies the setup to the clipboard.
-3. In Winlator: add drive **D:** → your game folder, add the environment variables, and create a
-   shortcut to `D:\DGR-Launch.bat` (it applies the preset, then starts the game).
+3. In Winlator: add drive **D:** → your game folder, set **Graphics Driver** to the one the loader
+   shows (Vortek on Mali, Turnip on Adreno) with **DX Wrapper: DXVK**, add the environment
+   variables, and create a shortcut to `D:\DGR-Launch.bat` (it applies the preset, then starts the
+   game with `-dx11` on non-Adreno GPUs).
 
 ## Controller mapping
 

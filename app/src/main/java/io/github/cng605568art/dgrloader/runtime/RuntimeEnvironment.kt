@@ -56,7 +56,12 @@ object RuntimeEnvironment {
         env["DGR_LOG_DIR"] = paths.logs.absolutePath
         env["DGR_DISPLAY_MODE"] = if (displayMode == DisplayMode.TERMUX_X11) "termux-x11" else "package"
         env["DGR_X11_SOCKET_DIR"] = paths.x11SocketDir.absolutePath
-        env["DGR_GRAPHICS_API"] = settings.graphicsApi.runtimeId
+        val plan = GraphicsSelector.plan(settings, gpu)
+        env["DGR_GRAPHICS_API"] = plan.api.runtimeId
+        env["DGR_VULKAN_DRIVER"] = plan.driver.id
+        manifest?.vulkanIcds?.get(plan.driver.id)?.let { icd ->
+            env["VK_ICD_FILENAMES"] = File(paths.runtime, icd).absolutePath
+        }
         env["DGR_PRESET"] = settings.preset.name.lowercase()
         if (gpu != null) {
             env["DGR_GPU_FAMILY"] = gpu.family.name.lowercase()

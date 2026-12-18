@@ -31,9 +31,11 @@ This keeps the repository far below GitHub's 100 MB file limit and lets you swap
   "entrypoint": "bin/dgr-entry.sh",
   "display": "termux-x11",
   "requiresAdreno": false,
+  "vulkanIcds": {
+    "turnip": "share/vulkan/icd.d/freedreno_icd.aarch64.json"
+  },
   "env": {
-    "BOX64_LD_LIBRARY_PATH": "${DGR_RUNTIME_DIR}/x86_64-lib",
-    "VK_ICD_FILENAMES": "${DGR_RUNTIME_DIR}/share/vulkan/icd.d/freedreno_icd.aarch64.json"
+    "BOX64_LD_LIBRARY_PATH": "${DGR_RUNTIME_DIR}/x86_64-lib"
   },
   "description": "Free-form text shown nowhere in the UI yet"
 }
@@ -46,6 +48,7 @@ This keeps the repository far below GitHub's 100 MB file limit and lets you swap
 | `display` | no | `termux-x11` (the loader starts the Termux:X11 server) or `package` (your entrypoint provides its own X server). Overrides the user's choice. |
 | `x11Socket` | no | For `display: package` only: socket path relative to the package, so the touch HUD can inject input over XTEST. |
 | `requiresAdreno` | no | `true` turns the "non-Adreno GPU" warning into a blocking error. |
+| `vulkanIcds` | no | Vulkan ICD JSON per driver (`turnip`, `vortek`), relative to the package. The loader sets `VK_ICD_FILENAMES` to the one matching the detected GPU: Turnip on Adreno, Vortek on everything else. |
 | `env` | no | Extra environment variables. `${NAME}` expands to variables defined earlier (all `DGR_*` variables are available). |
 
 ## Entrypoint modes
@@ -77,7 +80,9 @@ Before `run`, the loader has already:
 | `DGR_GAME_DIR` | Host path of the game (also drive `D:`) |
 | `DGR_GAME_EXE` / `DGR_GAME_EXE_UNIX` | Executable as Windows path / host path |
 | `DGR_UE_PROJECT` | Unreal project name (folder name under `%LOCALAPPDATA%`) |
-| `DGR_GRAPHICS_API` | `dx11`, `dx12` or `vulkan` |
+| `DGR_GRAPHICS_API` | `dx11`, `dx12` or `vulkan` — always `dx11` on non-Adreno GPUs |
+| `DGR_VULKAN_DRIVER` | `turnip` (Adreno) or `vortek` (Mali, Xclipse, PowerVR, other) |
+| `VK_ICD_FILENAMES` | Set from `vulkanIcds` for the selected driver, when the package provides it |
 | `DGR_PRESET` | `battery_saver`, `balanced` or `high_quality` |
 | `DGR_GPU_FAMILY` / `DGR_GPU_RENDERER` | e.g. `adreno` / `Adreno (TM) 740`, `mali` / `Mali-G57 MC2` — choose Turnip vs. another Vulkan path |
 | `DXVK_ASYNC=1`, `MESA_SHADER_CACHE_DISABLE=false`, `BOX64_DYNAREC_STRONGMEM=1` | Stutter/stability defaults for UE5 |
@@ -85,6 +90,32 @@ Before `run`, the loader has already:
 | `DXVK_HUD` | `fps,frametimes` when the FPS counter is enabled |
 
 User variables from Settings → Custom environment variables are applied last and override everything.
+
+## GPU selection
+
+`GraphicsSelector` decides the driver and API before every launch (and for the Winlator hand-off):
+
+| GPU | Vulkan driver | UE5 API |
+|---|---|---|
+| Qualcomm Adreno | Mesa Turnip | the user's choice (`-dx11` default) |
+| Mali, Xclipse, PowerVR, other | Vortek | `-dx11` forced (DXVK) |
+
+## Why Winlator's own files cannot be repackaged here
+
+Winlator is LGPL-2.1 and its APK contains Box64, Wine, Mesa Turnip and Vortek, so copying them is
+allowed with attribution. They still cannot simply be extracted into a DGR runtime package:
+
+* **Vortek has two halves.** The ICD inside the Linux rootfs (`libvulkan_vortek.so`) only forwards
+  Vulkan calls. The renderer that executes them, `libvortekrenderer.so`, is loaded by Winlator's
+  Java class `com.winlator.xenvironment.components.VortekRendererComponent` and draws into
+  windows of Winlator's built-in X server. Outside the Winlator app nothing runs that server, and
+  DGR Mobile Loader uses Termux:X11 instead.
+* **The rootfs is tied to Winlator's install path.** Its glibc loader, Box64 build and libraries
+  expect `/data/data/com.winlator/files/…`, which another app cannot use.
+* Wine in Winlator also depends on Winlator's Java side for display, audio, shared memory and input.
+
+So on Mali phones the loader hands the game to Winlator (External app mode) with the Vortek and
+`-dx11` settings filled in, instead of pretending to run Vortek itself.
 
 ## Why the APK targets API 28
 

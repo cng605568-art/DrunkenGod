@@ -46,6 +46,7 @@ import io.github.cng605568art.dgrloader.data.AppSettings
 import io.github.cng605568art.dgrloader.data.SettingsRepository
 import io.github.cng605568art.dgrloader.domain.model.DisplayMode
 import io.github.cng605568art.dgrloader.runtime.ExternalLauncherBackend
+import io.github.cng605568art.dgrloader.runtime.GpuInfo
 import io.github.cng605568art.dgrloader.runtime.LaunchRequest
 import io.github.cng605568art.dgrloader.ui.components.ChoiceChips
 import io.github.cng605568art.dgrloader.ui.components.DisclaimerCard
@@ -56,6 +57,8 @@ import io.github.cng605568art.dgrloader.ui.icons.DgrIcons
 import io.github.cng605568art.dgrloader.ui.theme.DgrColors
 import io.github.cng605568art.dgrloader.ui.theme.MonoStyle
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -71,16 +74,23 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
+    private val _gpu = MutableStateFlow<GpuInfo?>(null)
+    val gpu: StateFlow<GpuInfo?> = _gpu.asStateFlow()
+
+    init {
+        viewModelScope.launch { _gpu.value = container.gpuProbe.probe() }
+    }
+
     fun update(block: suspend SettingsRepository.() -> Unit) {
         viewModelScope.launch { repo.block() }
     }
 
-    fun environmentPreview(settings: AppSettings): String =
-        container.runtimeBridge.environmentPreview(LaunchRequest(settings, null, null))
+    fun environmentPreview(settings: AppSettings, gpu: GpuInfo?): String =
+        container.runtimeBridge.environmentPreview(LaunchRequest(settings, null, gpu))
             .entries.joinToString("\n") { "${it.key}=${it.value}" }
 
-    fun launchArguments(settings: AppSettings): String =
-        container.runtimeBridge.launchArguments(settings).joinToString(" ")
+    fun launchArguments(settings: AppSettings, gpu: GpuInfo?): String =
+        container.runtimeBridge.launchArguments(settings, gpu).joinToString(" ")
 
     fun uninstallRuntime() = viewModelScope.launch {
         container.runtimeBridge.uninstallRuntime()
@@ -100,7 +110,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             return@launch
         }
         val report = container.validator.validate(uri)
-        val result = container.runtimeBridge.exportConfigToGameFolder(LaunchRequest(current, report.game, null))
+        val gpu = container.gpuProbe.probe()
+        val result = container.runtimeBridge.exportConfigToGameFolder(LaunchRequest(current, report.game, gpu))
         _messages.emit(result.message)
     }
 }
@@ -111,6 +122,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpenHudEditor: () -> Unit) {
     val container = LocalContext.current.appContainer
     val vm: SettingsViewModel = viewModel { SettingsViewModel(container) }
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val gpu by vm.gpu.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val uriHandler = LocalUriHandler.current
     var confirm by remember { mutableStateOf<ConfirmAction?>(null) }
@@ -190,9 +202,9 @@ fun SettingsScreen(onBack: () -> Unit, onOpenHudEditor: () -> Unit) {
                         onCommit = { value -> vm.update { setCustomEnv(value) } },
                     )
                     Text("Command line", style = MaterialTheme.typography.labelLarge)
-                    Text(vm.launchArguments(s), style = MonoStyle)
+                    Text(vm.launchArguments(s, gpu), style = MonoStyle)
                     Text("Environment passed to the runtime", style = MaterialTheme.typography.labelLarge)
-                    Text(vm.environmentPreview(s), style = MonoStyle)
+                    Text(vm.environmentPreview(s, gpu), style = MonoStyle)
                 }
             }
             item {

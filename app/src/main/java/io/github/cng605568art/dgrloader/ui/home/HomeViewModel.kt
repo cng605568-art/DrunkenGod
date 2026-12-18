@@ -197,7 +197,7 @@ class HomeViewModel(
     fun showIniPreview() {
         val settings = _state.value.settings ?: return
         val bundle = container.iniOptimizer.generate(settings.preset, settings.fullscreen)
-        val args = container.runtimeBridge.launchArguments(settings).joinToString(" ")
+        val args = container.runtimeBridge.launchArguments(settings, _state.value.gpu).joinToString(" ")
         val text = buildString {
             append("; ===== ").append(IniOptimizer.ENGINE).append(" =====\n").append(bundle.engine).append('\n')
             append("; ===== ").append(IniOptimizer.SCALABILITY).append(" =====\n").append(bundle.scalability).append('\n')

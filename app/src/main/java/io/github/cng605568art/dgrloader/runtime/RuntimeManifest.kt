@@ -17,12 +17,16 @@ data class RuntimeManifest(
     /** X11 socket path relative to the package (only for display = "package"), used by the touch HUD. */
     val x11Socket: String?,
     val requiresAdreno: Boolean,
+    /** Vulkan ICD JSON per driver id ("turnip", "vortek"), relative to the package root. */
+    val vulkanIcds: Map<String, String>,
     val env: Map<String, String>,
     val description: String,
 ) {
     fun toJson(): JSONObject {
         val envJson = JSONObject()
         env.forEach { (k, v) -> envJson.put(k, v) }
+        val icdJson = JSONObject()
+        vulkanIcds.forEach { (k, v) -> icdJson.put(k, v) }
         return JSONObject()
             .put("name", name)
             .put("version", version)
@@ -35,6 +39,7 @@ data class RuntimeManifest(
             })
             .put("x11Socket", x11Socket ?: "")
             .put("requiresAdreno", requiresAdreno)
+            .put("vulkanIcds", icdJson)
             .put("env", envJson)
             .put("description", description)
     }
@@ -54,6 +59,16 @@ data class RuntimeManifest(
             o.optJSONObject("env")?.let { envObj ->
                 envObj.keys().forEach { key -> env[key] = envObj.optString(key) }
             }
+            val icds = linkedMapOf<String, String>()
+            o.optJSONObject("vulkanIcds")?.let { icdObj ->
+                icdObj.keys().forEach { key ->
+                    val path = icdObj.optString(key).trim()
+                    require(!path.startsWith("/") && path.split('/').none { it == ".." }) {
+                        "\"vulkanIcds.$key\" must be a relative path inside the package"
+                    }
+                    if (path.isNotEmpty()) icds[key.lowercase()] = path
+                }
+            }
             return RuntimeManifest(
                 name = o.optString("name").ifBlank { "Unnamed runtime" },
                 version = o.optString("version").ifBlank { "0" },
@@ -66,6 +81,7 @@ data class RuntimeManifest(
                 },
                 x11Socket = o.optString("x11Socket").ifBlank { null },
                 requiresAdreno = o.optBoolean("requiresAdreno", false),
+                vulkanIcds = icds,
                 env = env,
                 description = o.optString("description"),
             )

@@ -73,12 +73,19 @@ class EmbeddedRuntimeBackend(
         val gpu = request.gpu
         if (gpu != null) {
             if (!gpu.turnipCapable) {
-                val severity = if (runtime?.manifest?.requiresAdreno == true) CheckStatus.ERROR else CheckStatus.WARNING
-                issues += PreflightIssue(
-                    severity,
-                    "GPU: ${gpu.renderer}",
-                    "Mesa Turnip only supports Qualcomm Adreno. On ${gpu.family.label} GPUs the runtime package must bring its own Vulkan path, and UE5 performance will be very limited.",
-                )
+                val hasVortek = runtime?.manifest?.vulkanIcds?.containsKey(VulkanDriver.VORTEK.id) == true
+                val severity = when {
+                    runtime?.manifest?.requiresAdreno == true -> CheckStatus.ERROR
+                    hasVortek -> CheckStatus.OK
+                    else -> CheckStatus.WARNING
+                }
+                if (severity != CheckStatus.OK) {
+                    issues += PreflightIssue(
+                        severity,
+                        "GPU: ${gpu.renderer} needs Vortek",
+                        "Mesa Turnip only supports Qualcomm Adreno. Vortek is the driver for ${gpu.family.label} GPUs, and it only runs inside Winlator — switch the runtime to \"External app (Winlator)\" to use it.",
+                    )
+                }
             }
             if (gpu.totalRamBytes in 1 until 7L * 1024 * 1024 * 1024) {
                 issues += PreflightIssue(CheckStatus.WARNING, "Low memory (%.1f GB)".format(gpu.totalRamGb), "UE5 games usually need 8 GB of RAM or more under translation.")
@@ -106,7 +113,12 @@ class EmbeddedRuntimeBackend(
             setState(SessionState.Preparing("Mapping game folder to D:"))
             PrefixLayout.mapDrive(paths.prefix, 'd', gameRoot)
 
-            val args = LaunchArgsBuilder.build(request.settings, ini)
+            val plan = GraphicsSelector.plan(request.settings, request.gpu)
+            val args = LaunchArgsBuilder.build(request.settings, ini, plan.api)
+            log.append("[dgr] Graphics: ${plan.driver.label} + ${plan.api.label} — ${plan.reason}")
+            if (manifest.vulkanIcds[plan.driver.id] == null) {
+                log.append("[dgr] Note: this runtime package has no ${plan.driver.label} ICD; the package's default Vulkan setup is used.")
+            }
             val env = RuntimeEnvironment.build(paths, manifest, request.settings, game, request.gpu, displayMode)
             lastEnvironment = env
             log.append("[dgr] Arguments: ${LaunchArgsBuilder.render(args)}")

@@ -61,6 +61,8 @@ interface SessionHooks {
 
 data class HandOffResult(
     val appLabel: String,
+    val graphicsDriver: String,
+    val graphicsReason: String,
     val launched: Boolean,
     val gameFolderPath: String?,
     val exeWindowsPath: String,
@@ -93,7 +95,8 @@ interface RuntimeBridgeManager {
     suspend fun uninstallRuntime()
     suspend fun deletePrefix()
 
-    fun launchArguments(settings: AppSettings): List<String>
+    fun launchArguments(settings: AppSettings, gpu: GpuInfo?): List<String>
+    fun graphicsPlan(settings: AppSettings, gpu: GpuInfo?): GraphicsPlan
     fun environmentPreview(request: LaunchRequest): Map<String, String>
     suspend fun preflight(request: LaunchRequest): List<PreflightIssue>
 
@@ -143,7 +146,10 @@ class DefaultRuntimeBridgeManager(
         Unit
     }
 
-    override fun launchArguments(settings: AppSettings): List<String> = LaunchArgsBuilder.build(settings, ini)
+    override fun launchArguments(settings: AppSettings, gpu: GpuInfo?): List<String> =
+        LaunchArgsBuilder.build(settings, ini, GraphicsSelector.plan(settings, gpu).api)
+
+    override fun graphicsPlan(settings: AppSettings, gpu: GpuInfo?): GraphicsPlan = GraphicsSelector.plan(settings, gpu)
 
     override fun environmentPreview(request: LaunchRequest): Map<String, String> {
         val manifest = installer.installed()?.manifest

@@ -70,6 +70,9 @@ import io.github.cng605568art.dgrloader.domain.model.RuntimeBackendType
 import io.github.cng605568art.dgrloader.runtime.ExternalLauncherBackend
 import io.github.cng605568art.dgrloader.runtime.FixAction
 import io.github.cng605568art.dgrloader.runtime.GpuFamily
+import io.github.cng605568art.dgrloader.runtime.GpuInfo
+import io.github.cng605568art.dgrloader.runtime.GraphicsSelector
+import io.github.cng605568art.dgrloader.runtime.VulkanDriver
 import io.github.cng605568art.dgrloader.runtime.InstallState
 import io.github.cng605568art.dgrloader.runtime.SessionState
 import io.github.cng605568art.dgrloader.runtime.TermuxX11Display
@@ -162,6 +165,7 @@ fun HomeScreen(
                 item {
                     PerformanceCard(
                         settings = settings,
+                        gpu = state.gpu,
                         onPreset = { vm.setPreset(it) },
                         onApi = { vm.setGraphicsApi(it) },
                         onPreview = vm::showIniPreview,
@@ -212,12 +216,13 @@ fun HomeScreen(
                     Text("The setup below was copied to your clipboard.", style = MaterialTheme.typography.bodySmall)
                     Text(result.exportMessage, style = MaterialTheme.typography.bodySmall, color = DgrColors.Muted)
                     Step(1, "In ${result.appLabel}, open your container settings → Drives and add D: = ${result.gameFolderPath ?: "your game folder"}.")
-                    Step(2, "Add these environment variables: ${result.environment}")
+                    Step(2, "Set Graphics Driver to ${result.graphicsDriver} and DX Wrapper to DXVK (${result.graphicsReason}).")
+                    Step(3, "Add these environment variables: ${result.environment}")
                     if (result.batWindowsPath != null) {
-                        Step(3, "Create a shortcut to ${result.batWindowsPath} — it applies the mobile .ini preset and starts the game.")
-                        Step(4, "Or point a shortcut at ${result.exeWindowsPath} with exec arguments: ${result.launchArguments}")
+                        Step(4, "Create a shortcut to ${result.batWindowsPath} — it applies the mobile .ini preset and starts the game.")
+                        Step(5, "Or point a shortcut at ${result.exeWindowsPath} with exec arguments: ${result.launchArguments}")
                     } else {
-                        Step(3, "Create a shortcut to ${result.exeWindowsPath} with exec arguments: ${result.launchArguments}")
+                        Step(4, "Create a shortcut to ${result.exeWindowsPath} with exec arguments: ${result.launchArguments}")
                     }
                 }
             },
@@ -343,6 +348,7 @@ private fun GameFolderCard(
 @Composable
 private fun PerformanceCard(
     settings: AppSettings,
+    gpu: GpuInfo?,
     onPreset: (PerformancePreset) -> Unit,
     onApi: (GraphicsApi) -> Unit,
     onPreview: () -> Unit,
@@ -384,6 +390,14 @@ private fun PerformanceCard(
             onSelect = onApi,
         )
         Text(settings.graphicsApi.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val plan = remember(settings, gpu) { GraphicsSelector.plan(settings, gpu) }
+        if (gpu != null) {
+            CheckRow(
+                title = "Vulkan driver: ${plan.driver.label} · ${plan.api.label} (${plan.api.cliFlag})",
+                detail = if (plan.apiForced) "${plan.reason}. Your ${settings.graphicsApi.label} choice is ignored on this phone." else plan.reason,
+                status = if (plan.apiForced) CheckStatus.WARNING else CheckStatus.OK,
+            )
+        }
         TextButton(onClick = onPreview) { Text("Preview generated Engine.ini / Scalability.ini") }
     }
 }
@@ -405,6 +419,21 @@ private fun RuntimeCard(
             label = { it.label },
             onSelect = onBackend,
         )
+        val needsVortek = state.gpu?.let { GraphicsSelector.plan(settings, it).driver == VulkanDriver.VORTEK } == true
+        if (needsVortek && settings.backend == RuntimeBackendType.EMBEDDED) {
+            CheckRow(
+                title = "Your GPU needs Vortek",
+                detail = "Vortek's renderer runs inside the Winlator app, so on this phone the game can only start through Winlator.",
+                status = CheckStatus.WARNING,
+                action = composableBlock {
+                    SmallActionButton(
+                        "Use Winlator with Vortek",
+                        DgrIcons.OpenExternal,
+                        onClick = { onBackend(RuntimeBackendType.EXTERNAL) },
+                    )
+                },
+            )
+        }
         when (settings.backend) {
             RuntimeBackendType.EMBEDDED -> EmbeddedRuntimeSection(state, settings, onInstall, onCancelInstall, onGetTermuxX11)
             RuntimeBackendType.EXTERNAL -> ExternalRuntimeSection(settings, onExternalPackage)

@@ -37,7 +37,7 @@ class ControllerMonitor(context: Context) : InputManager.InputDeviceListener {
     }
 
     private fun scan(): List<ControllerInfo> =
-        InputDevice.getDeviceIds()
+        InputDevice.getDeviceIds().toList()
             .mapNotNull { InputDevice.getDevice(it) }
             .filter { isGameController(it) }
             .map { ControllerInfo(it.id, it.name) }

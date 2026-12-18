@@ -142,12 +142,16 @@ class HomeViewModel(
                     (if (old.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
                 runCatching { resolver.releasePersistableUriPermission(old.uri, flags) }
             }
-        lastValidatedUri = null
-        viewModelScope.launch { container.settings.setGameTreeUri(uri.toString()) }
+        val uriString = uri.toString()
+        lastValidatedUri = uriString
+        viewModelScope.launch { container.settings.setGameTreeUri(uriString) }
+        revalidate(uriString)
     }
 
-    fun revalidate() {
-        val uri = _state.value.settings?.gameTreeUri ?: lastValidatedUri
+    fun revalidate() = revalidate(null)
+
+    private fun revalidate(explicitUri: String?) {
+        val uri = explicitUri ?: _state.value.settings?.gameTreeUri ?: lastValidatedUri
         validateJob?.cancel()
         if (uri == null) {
             _state.update { it.copy(report = null, validating = false) }

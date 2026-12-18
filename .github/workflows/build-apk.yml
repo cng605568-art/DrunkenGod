@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, ci/release-check ]
   workflow_dispatch:
 
 permissions:
@@ -41,7 +41,7 @@ jobs:
         id: build
         run: |
           set -o pipefail
-          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          ./gradlew assembleDebug assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Summarize build errors
         if: failure() && steps.build.outcome == 'failure'

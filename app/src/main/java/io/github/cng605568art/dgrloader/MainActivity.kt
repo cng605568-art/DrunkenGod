@@ -15,8 +15,10 @@ import io.github.cng605568art.dgrloader.ui.theme.DgrTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Show the previous crash (if any) before touching anything that could crash again.
+        if (CrashReporter.showIfPending(this) { recreate() }) return
+        enableEdgeToEdge()
         val container = appContainer
         setContent {
             DgrTheme {
